@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<body>
+    <div id="output">Loading...</div>
+    <script>
+        async function runTest() {
+            const queryUrl = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=THYAO.IS`;
+            const proxies = [
+                `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(queryUrl)}`,
+                `https://corsproxy.io/?${encodeURIComponent(queryUrl)}`,
+                `https://api.allorigins.win/raw?url=${encodeURIComponent(queryUrl)}`
+            ];
+            
+            let html = "";
+            for (let i=0; i<proxies.length; i++) {
+                try {
+                    const req = await fetch(proxies[i]);
+                    const res = await req.json();
+                    html += `Proxy ${i} SUCCESS: ${res.quoteResponse ? 'Has Data' : 'No Data'}<br>`;
+                } catch(e) {
+                    html += `Proxy ${i} ERROR: ${e.message}<br>`;
+                }
+            }
+            document.getElementById('output').innerHTML = html;
+        }
+        runTest();
+    </script>
+</body>
+</html>

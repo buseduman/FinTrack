@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<body>
+    <div id="output">Loading...</div>
+    <script>
+        async function runTest() {
+            try {
+                const req = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/THYAO.IS');
+                const res = await req.json();
+                document.getElementById('output').innerText = "SUCCESS: " + res.chart.result[0].meta.regularMarketPrice;
+            } catch(e) {
+                document.getElementById('output').innerText = "ERROR: " + e.message;
+            }
+        }
+        runTest();
+    </script>
+</body>
+</html>

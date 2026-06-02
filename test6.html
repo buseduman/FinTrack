@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<body>
+    <div id="output">Loading...</div>
+    <script>
+        async function runTest() {
+            try {
+                const req = await fetch('https://bigpara.hurriyet.com.tr/api/v1/borsa/hisseyuzeysel');
+                const res = await req.json();
+                document.getElementById('output').innerText = "SUCCESS: " + res.data[0].kod;
+            } catch(e) {
+                document.getElementById('output').innerText = "ERROR: " + e.message;
+            }
+        }
+        runTest();
+    </script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Borsa Takip Premium</title>
+    <!-- Google Fonts: Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Login / Register Modal/Overlay -->
+    <div id="auth-overlay" class="auth-overlay active">
+        <div class="glass-card auth-card">
+            <h2 id="auth-title">Giriş Yap</h2>
+            <p class="text-secondary">Premium borsa takibine hoş geldiniz.</p>
+            <form id="auth-form">
+                <div class="input-group">
+                    <i class="fa-solid fa-envelope"></i>
+                    <input type="email" id="auth-email" placeholder="E-posta Adresi" required>
+                </div>
+                <div class="input-group">
+                    <i class="fa-solid fa-lock"></i>
+                    <input type="password" id="auth-password" placeholder="Şifre" required>
+                </div>
+                <button type="submit" class="btn-primary" id="auth-submit-btn">Giriş Yap</button>
+            </form>
+            <p class="auth-switch">Hesabınız yok mu? <a href="#" id="toggle-auth">Kayıt Ol</a></p>
+        </div>
+    </div>
+
+    <!-- Main App Wrapper (Hidden initially) -->
+    <div id="app-wrapper" class="app-wrapper" style="display: none;">
+
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar glass-panel">
+            <div class="sidebar-header">
+                <i class="fa-solid fa-chart-line logo-icon"></i>
+                <h1 class="logo-text">FinTrack</h1>
+            </div>
+            <ul class="nav-links">
+                <li class="nav-item active" data-target="dashboard">
+                    <i class="fa-solid fa-house"></i>
+                    <span>Ana Sayfa</span>
+                </li>
+                <li class="nav-item" data-target="news">
+                    <i class="fa-solid fa-newspaper"></i>
+                    <span>Haberler</span>
+                </li>
+                <li class="nav-item" data-target="portfolio-settings">
+                    <i class="fa-solid fa-star"></i>
+                    <span>Takip Listesi</span>
+                </li>
+            </ul>
+            <div class="user-profile">
+                <div class="avatar">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+                <div class="user-info">
+                    <span id="current-username">Kullanıcı</span>
+                    <a href="#" id="logout-btn" class="text-secondary text-sm">Çıkış Yap</a>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Topbar (Search & Actions) -->
+            <header class="topbar glass-panel">
+                <div class="search-bar">
+                    <i class="fa-solid fa-search"></i>
+                    <input type="text" id="global-search" list="all-stocks-datalist"
+                        placeholder="Hisse, Kur veya Maden Ara (Örn: AAPL, DO, EUR)...">
+                    <datalist id="all-stocks-datalist"></datalist>
+                </div>
+                <div class="topbar-actions">
+                    <button class="icon-btn" id="notifications-btn">
+                        <i class="fa-regular fa-bell"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Views Container -->
+            <div class="views-container">
+
+                <!-- Dashboard View -->
+                <section id="view-dashboard" class="view active">
+                    <div class="view-header">
+                        <h2>Piyasa Özeti</h2>
+                        <span class="date-display" id="current-date"></span>
+                    </div>
+
+                    <h3 style="margin-bottom: 1rem; color: var(--text-secondary); font-weight: 500;">Değerli Madenler & Kurlar</h3>
+                    <div class="cards-grid" id="metals-cards" style="margin-bottom: 2rem;">
+                        <div class="glass-card skeleton-card">Loading...</div>
+                    </div>
+
+                    <h3 style="margin-bottom: 1rem; color: var(--text-secondary); font-weight: 500;">Tüm Hisse Senetleri (A-Z)</h3>
+                    <!-- Market Overview Cards -->
+                    <div class="cards-grid" id="portfolio-cards">
+                        <!-- Kartlar JavaScript ile buraya eklenecek -->
+                        <div class="glass-card skeleton-card">Loading...</div>
+                    </div>
+
+                    <!-- Charts Section -->
+                    <div class="chart-section glass-panel">
+                        <div class="chart-header">
+                            <h3 id="main-chart-title">Detaylı Analiz</h3>
+                            <div class="chart-filters">
+                                <button class="filter-btn active" data-range="D">1G</button>
+                                <button class="filter-btn" data-range="W">1H</button>
+                                <button class="filter-btn" data-range="M">1A</button>
+                                <button class="filter-btn" data-range="Y">1Y</button>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="mainChart"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- News View -->
+                <section id="view-news" class="view" style="display: none;">
+                    <div class="view-header">
+                        <h2>Güncel Piyasa Haberleri</h2>
+                    </div>
+
+                    <h3 style="margin-bottom: 1rem; color: var(--text-secondary); font-weight: 500;">Türkiye Ekonomi Haberleri</h3>
+                    <div class="news-grid" id="tr-news-container" style="margin-bottom: 3rem;">
+                        <div class="glass-card skeleton-card">Haberler yükleniyor...</div>
+                    </div>
+
+                    <h3 style="margin-bottom: 1rem; color: var(--text-secondary); font-weight: 500;">Küresel Ekonomi Haberleri (İngilizce)</h3>
+                    <div class="news-grid" id="global-news-container">
+                        <div class="glass-card skeleton-card">Haberler yükleniyor...</div>
+                    </div>
+                </section>
+
+                <!-- Portfolio Settings View -->
+                <section id="view-portfolio-settings" class="view" style="display: none;">
+                    <div class="view-header">
+                        <h2>Favori Varlıklarım</h2>
+                    </div>
+                    <div class="glass-panel settings-panel" style="background: transparent; border: none; box-shadow: none; padding: 0;">
+                        <div class="cards-grid" id="favorites-cards">
+                            <!-- Favoriler JavaScript ile buraya eklenecek -->
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" style="position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px;"></div>
+
+    <!-- Main Logic -->
+    <script src="tr_stocks.js"></script>
+    <script src="api.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

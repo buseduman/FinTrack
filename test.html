@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<body>
+    <div id="output">Loading...</div>
+    <script>
+        async function runTest() {
+            try {
+                const queryUrl = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=THYAO.IS,GARAN.IS`;
+                const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(queryUrl)}`;
+                const req = await fetch(proxyUrl);
+                const res = await req.json();
+                const rawData = JSON.parse(res.contents);
+                document.getElementById('output').innerText = "SUCCESS: " + JSON.stringify(rawData);
+            } catch(e) {
+                document.getElementById('output').innerText = "ERROR: " + e.message;
+            }
+        }
+        runTest();
+    </script>
+</body>
+</html>

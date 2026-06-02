@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<body>
+    <div id="output">Loading...</div>
+    <script>
+        async function runTest() {
+            try {
+                const req = await fetch('https://scanner.tradingview.com/turkey/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: JSON.stringify({
+                        "filter": [{"left":"exchange","operation":"equal","right":"BIST"}],
+                        "options": {"lang":"tr"},
+                        "markets": ["turkey"],
+                        "symbols": {"query":{"types":[]},"tickers":[]},
+                        "columns": ["logoid","name","close","change","change_abs"],
+                        "sort": {"sortBy":"volume","sortOrder":"desc"},
+                        "range": [0,500]
+                    })
+                });
+                const res = await req.json();
+                document.getElementById('output').innerText = "SUCCESS: " + res.data[0].d[1] + " = " + res.data[0].d[2];
+            } catch(e) {
+                document.getElementById('output').innerText = "ERROR: " + e.message;
+            }
+        }
+        runTest();
+    </script>
+</body>
+</html>
