@@ -14,41 +14,78 @@ const OZ_TO_GRAM  = 31.1035;   // Troy ons → gram
 const CEYREK_GRAM = 1.6065;    // Türk çeyrek altını ağırlığı (gram)
 
 // ── Favoriler ─────────────────────────────────────────────────────────
-let favoritesList = JSON.parse(localStorage.getItem('borsa_favorites')) || [];
+let favoritesList = [];
 
-function toggleFavorite(symbol, name) {
-    const idx = favoritesList.findIndex(f => f.symbol === symbol);
-    if (idx > -1) favoritesList.splice(idx, 1);
-    else           favoritesList.push({ symbol, name });
-    localStorage.setItem('borsa_favorites', JSON.stringify(favoritesList));
+/**
+ * Veri tabanından favorileri belleğe yükler.
+ */
+async function loadFavoritesFromDB() {
+    try {
+        favoritesList = await getFavorites();
+    } catch (e) {
+        console.error('Favoriler veri tabanından yüklenemedi:', e);
+        favoritesList = [];
+    }
 }
 
-function setAlarm(symbol, basePrice, targetPct) {
+async function toggleFavorite(symbol, name) {
+    const idx = favoritesList.findIndex(f => f.symbol === symbol);
+    if (idx > -1) {
+        favoritesList.splice(idx, 1);
+        try {
+            await removeFavorite(symbol);
+        } catch (e) {
+            console.error('Favori silinirken hata oluştu:', e);
+        }
+    } else {
+        const item = { symbol, name };
+        favoritesList.push(item);
+        try {
+            await addFavorite(item);
+        } catch (e) {
+            console.error('Favori eklenirken hata oluştu:', e);
+        }
+    }
+}
+
+async function setAlarm(symbol, basePrice, targetPct) {
     const idx = favoritesList.findIndex(f => f.symbol === symbol);
     if (idx > -1) {
         favoritesList[idx].basePrice = basePrice;
         favoritesList[idx].targetPct = targetPct;
-        localStorage.setItem('borsa_favorites', JSON.stringify(favoritesList));
+        try {
+            await addFavorite(favoritesList[idx]);
+        } catch (e) {
+            console.error('Alarm güncellenirken hata oluştu:', e);
+        }
     }
 }
 
 // ── Truncgil Cache ─────────────────────────────────────────────────────
 let truncgilCache     = null;
 let truncgilCacheTime = 0;
+let truncgilPromise   = null;
 
 async function getTruncgilData() {
     const now = Date.now();
     if (truncgilCache && (now - truncgilCacheTime < 55000)) return truncgilCache;
-    try {
-        const r = await fetch(TRUNCGIL_URL, { cache: 'no-store' });
-        if (!r.ok) throw new Error(r.status);
-        truncgilCache     = await r.json();
-        truncgilCacheTime = now;
-        return truncgilCache;
-    } catch (e) {
-        console.warn('Truncgil hatası:', e.message);
-        return truncgilCache || null;
-    }
+    if (truncgilPromise) return truncgilPromise;
+
+    truncgilPromise = (async () => {
+        try {
+            const r = await fetch(TRUNCGIL_URL, { cache: 'no-store' });
+            if (!r.ok) throw new Error(r.status);
+            truncgilCache     = await r.json();
+            truncgilCacheTime = Date.now();
+            truncgilPromise   = null;
+            return truncgilCache;
+        } catch (e) {
+            console.warn('Truncgil hatası:', e.message);
+            truncgilPromise = null;
+            return truncgilCache || null;
+        }
+    })();
+    return truncgilPromise;
 }
 
 const parseNum = str => parseFloat((str || '0').replace(/\./g, '').replace(',', '.'));
@@ -144,9 +181,6 @@ async function fetchQuote(symbol) {
         'EUR/TRY': 'EUR',
         'GBP/TRY': 'GBP',
         'CHF/TRY': 'CHF',
-        'JPY/TRY': 'JPY',
-        'SAR/TRY': 'SAR',
-        'RUB/TRY': 'RUB',
     };
 
     if (CURRENCY_MAP[symbol]) {
@@ -168,9 +202,6 @@ async function fetchQuote(symbol) {
     const METAL_KEYS = {
         'GLD-GR':  'gram-altin',
         'GLD-CY':  'ceyrek-altin',
-        'GLD-HLF': 'yarim-altin',
-        'GLD-FULL':'tam-altin',
-        'GLD-ATA': 'ata-altin',
         'SLV-GR':  'gumus',
     };
 

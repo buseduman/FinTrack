@@ -22,7 +22,16 @@ let currentChart      = null;
 let activeChartSymbol = 'THYAO.IS';
 
 // ===================== App Init ===================== //
-function initApp() {
+async function initApp() {
+    try {
+        await initDB();
+        // Veri tabanından kullanıcı oturumunu yükle
+        currentUser = await getSetting('borsa_user');
+        // Veri tabanından favorileri belleğe yükle
+        await loadFavoritesFromDB();
+    } catch (e) {
+        console.error('Veri tabanı başlatılamadı, bellek modunda devam ediliyor:', e);
+    }
     checkAuth();
     setupEventListeners();
     updateDate();
@@ -32,9 +41,7 @@ function initApp() {
 
 // ===================== Auth ===================== //
 function checkAuth() {
-    const savedUser = localStorage.getItem('borsa_user');
-    if (savedUser) {
-        currentUser = JSON.parse(savedUser);
+    if (currentUser) {
         currentUsername.textContent = currentUser.email.split('@')[0];
         showApp();
         loadDashboardData();
@@ -72,13 +79,17 @@ function setupEventListeners() {
     });
 
     // Auth submit
-    authForm.addEventListener('submit', (e) => {
+    authForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const email    = document.getElementById('auth-email').value;
         const password = document.getElementById('auth-password').value;
         if (email && password) {
             const user = { email };
-            localStorage.setItem('borsa_user', JSON.stringify(user));
+            try {
+                await setSetting('borsa_user', user);
+            } catch (err) {
+                console.error('Kullanıcı veri tabanına kaydedilemedi:', err);
+            }
             currentUser = user;
             currentUsername.textContent = email.split('@')[0];
             createToast('Başarıyla giriş yapıldı!', 'success');
@@ -88,9 +99,13 @@ function setupEventListeners() {
     });
 
     // Logout
-    logoutBtn.addEventListener('click', (e) => {
+    logoutBtn.addEventListener('click', async (e) => {
         e.preventDefault();
-        localStorage.removeItem('borsa_user');
+        try {
+            await deleteSetting('borsa_user');
+        } catch (err) {
+            console.error('Kullanıcı çıkışı veri tabanından silinemedi:', err);
+        }
         currentUser = null;
         showAuth();
     });
@@ -171,15 +186,9 @@ async function loadDashboardData() {
             { symbol: 'EUR/TRY', name: 'Euro / TL' },
             { symbol: 'GBP/TRY', name: 'Sterlin / TL' },
             { symbol: 'CHF/TRY', name: 'İsviçre Frangı / TL' },
-            { symbol: 'JPY/TRY', name: 'Japon Yeni / TL' },
-            { symbol: 'SAR/TRY', name: 'Suudi Riyali / TL' },
-            { symbol: 'RUB/TRY', name: 'Rus Rublesi / TL' },
             // Kıymetli Madenler
             { symbol: 'GLD-GR',   name: 'Gram Altın' },
             { symbol: 'GLD-CY',   name: 'Çeyrek Altın' },
-            { symbol: 'GLD-HLF',  name: 'Yarım Altın' },
-            { symbol: 'GLD-FULL', name: 'Tam Altın' },
-            { symbol: 'GLD-ATA',  name: 'Ata Altını' },
             { symbol: 'SLV-GR',   name: 'Gram Gümüş' },
             // Kripto
             { symbol: 'BTC-TRY',  name: 'Bitcoin / TL' },
@@ -192,35 +201,50 @@ async function loadDashboardData() {
         allAssetsInitialized = true;
     }
 
-    const [metalQuotes, stockQuotes] = await Promise.all([
-        Promise.all(metalsCache.map(item => fetchQuote(item.symbol))),
-        Promise.all(stocksCache.map(item => fetchQuote(item.symbol)))
-    ]);
+    // Değerli madenleri/kurları asenkron yükle ve hemen göster
+    const loadMetalsTask = (async () => {
+        try {
+            const metalQuotes = await Promise.all(metalsCache.map(item => fetchQuote(item.symbol)));
+            let metalsHTML = '';
+            metalsCache.forEach((item, i) => {
+                const q = metalQuotes[i];
+                if (q && q.c) metalsHTML += createCardHTML(item.name, item.symbol, q.c, q.dp, item.symbol);
+            });
+            if (metalsContainer) {
+                metalsContainer.innerHTML = metalsHTML;
+                attachCardEvents(metalsContainer);
+            }
+        } catch (err) {
+            console.error('Madenler yüklenirken hata oluştu:', err);
+            if (metalsContainer) metalsContainer.innerHTML = '<div class="glass-card error-card">Maden verileri alınamadı.</div>';
+        }
+    })();
 
-    let metalsHTML = '';
-    metalsCache.forEach((item, i) => {
-        const q = metalQuotes[i];
-        if (q && q.c) metalsHTML += createCardHTML(item.name, item.symbol, q.c, q.dp, item.symbol);
+    // BIST Hisselerini asenkron yükle ve hemen göster
+    const loadStocksTask = (async () => {
+        try {
+            const stockQuotes = await Promise.all(stocksCache.map(item => fetchQuote(item.symbol)));
+            let stocksHTML = '';
+            stocksCache.forEach((item, i) => {
+                const q = stockQuotes[i];
+                if (q && q.c) stocksHTML += createCardHTML(item.name, item.symbol, q.c, q.dp, item.symbol);
+            });
+            portfolioCardsContainer.innerHTML = stocksHTML;
+            attachCardEvents(portfolioCardsContainer);
+        } catch (err) {
+            console.error('Hisseler yüklenirken hata oluştu:', err);
+            portfolioCardsContainer.innerHTML = '<div class="glass-card error-card">Hisse senedi verileri alınamadı.</div>';
+        }
+    })();
+
+    // Her iki grup bittiğinde ek işlemleri yap
+    Promise.all([loadMetalsTask, loadStocksTask]).then(() => {
+        const val = document.getElementById('global-search').value.trim().toUpperCase();
+        if (val) document.getElementById('global-search').dispatchEvent(new Event('input'));
+
+        const initialRange = document.querySelector('.filter-btn.active').getAttribute('data-range');
+        renderChartForSymbol(activeChartSymbol, initialRange);
     });
-
-    let stocksHTML = '';
-    stocksCache.forEach((item, i) => {
-        const q = stockQuotes[i];
-        if (q && q.c) stocksHTML += createCardHTML(item.name, item.symbol, q.c, q.dp, item.symbol);
-    });
-
-    if (metalsContainer) {
-        metalsContainer.innerHTML = metalsHTML;
-        attachCardEvents(metalsContainer);
-    }
-    portfolioCardsContainer.innerHTML = stocksHTML;
-    attachCardEvents(portfolioCardsContainer);
-
-    const val = document.getElementById('global-search').value.trim().toUpperCase();
-    if (val) document.getElementById('global-search').dispatchEvent(new Event('input'));
-
-    const initialRange = document.querySelector('.filter-btn.active').getAttribute('data-range');
-    renderChartForSymbol(activeChartSymbol, initialRange);
 }
 
 // ===================== Card HTML ===================== //
@@ -553,7 +577,7 @@ function checkAlarms(quoteMap) {
                 new Notification('Borsa Alarmı Tetiklendi', { body: msg });
             }
             fav.targetPct = null;
-            localStorage.setItem('borsa_favorites', JSON.stringify(favoritesList));
+            addFavorite(fav).catch(err => console.error('Alarm güncellenirken hata:', err));
             const btn = document.querySelector(`.alarm-btn[data-symbol="${fav.symbol}"]`);
             if (btn) btn.style.color = '#f59e0b';
         }
